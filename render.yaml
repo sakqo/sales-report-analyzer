@@ -1,0 +1,15 @@
+# Render Blueprint — deploy with "New + → Blueprint" after pushing this repo to GitHub.
+# See DEPLOY.md for step-by-step instructions (including the manual dashboard route).
+services:
+  - type: web
+    name: sales-report-analyzer
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # --workers 1 keeps the in-memory rate limiter in a single process (see webapp/app.py).
+    startCommand: gunicorn webapp.app:app --bind 0.0.0.0:$PORT --workers 1
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false            # never stored in the repo — Render prompts for the value
+      - key: PYTHON_VERSION
+        value: 3.13.4

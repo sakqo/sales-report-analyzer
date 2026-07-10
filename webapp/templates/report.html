@@ -1,0 +1,89 @@
+{#
+  Report fragment returned by POST /analyze and injected into the upload page.
+  The summary bar is built from the computed context (Jinja autoescapes all values).
+  report_html comes from email_report.markdown_to_html, which escapes the model's output
+  internally, so it is marked |safe.
+#}
+<style>
+  .report-card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 24px; margin-top: 8px;
+  }
+  .summary { display: flex; flex-wrap: wrap; gap: 20px 32px; padding-bottom: 18px;
+             margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .metric .k { color: var(--muted); font-size: .78rem; text-transform: uppercase;
+               letter-spacing: .03em; }
+  .metric .v { font-size: 1.35rem; font-weight: 700; }
+  .metric .v.up { color: #2e7d32; } .metric .v.down { color: #c0392b; }
+  @media (prefers-color-scheme: dark) {
+    .metric .v.up { color: #7bc47f; } .metric .v.down { color: #e8837a; }
+  }
+  .flag { background: rgba(181,101,29,.12); color: var(--accent);
+          border-radius: 6px; padding: 2px 8px; font-size: .8rem; font-weight: 600; }
+
+  /* Clear heading hierarchy inside the narrative. */
+  .report-card h1 { font-size: 1.55rem; margin: 22px 0 10px; line-height: 1.25; }
+  .report-card h2 { font-size: 1.28rem; margin: 22px 0 8px; line-height: 1.3;
+                    padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  .report-card h3 { font-size: 1.08rem; margin: 18px 0 6px; }
+  .report-card > h1:first-of-type { margin-top: 14px; }
+
+  /* Anomaly callout. */
+  .anomalies {
+    border-left: 4px solid var(--accent);
+    background: rgba(181,101,29,.08);
+    border-radius: 0 10px 10px 0;
+    padding: 14px 18px; margin: 18px 0 6px;
+  }
+  .anomalies .title { font-weight: 700; margin: 0 0 8px; font-size: 1.02rem; }
+  .anomalies ul { margin: 0; padding-left: 18px; }
+  .anomalies li { margin: 6px 0; font-size: .93rem; }
+  .anomalies .sev { font-size: .72rem; font-weight: 700; text-transform: uppercase;
+                    letter-spacing: .04em; color: var(--accent); margin-right: 6px; }
+</style>
+
+<div class="report-card">
+  <div class="summary">
+    <div class="metric">
+      <div class="k">Week</div>
+      <div class="v" style="font-size:1.05rem">{{ context.reporting_week.start }} → {{ context.reporting_week.end }}</div>
+    </div>
+    <div class="metric">
+      <div class="k">Revenue</div>
+      <div class="v">${{ "{:,.0f}".format(context.week_revenue) }}</div>
+    </div>
+    <div class="metric">
+      <div class="k">vs last week</div>
+      {% set wow = context.wow_change_pct %}
+      <div class="v {{ 'up' if wow and wow > 0 else 'down' if wow and wow < 0 else '' }}">
+        {{ ('%+g' % wow) ~ '%' if wow is not none else 'n/a' }}
+      </div>
+    </div>
+    <div class="metric">
+      <div class="k">vs {{ context.baseline.weeks }}-wk baseline</div>
+      {% set vb = context.baseline.vs_baseline_pct %}
+      <div class="v {{ 'up' if vb and vb > 0 else 'down' if vb and vb < 0 else '' }}">
+        {{ ('%+g' % vb) ~ '%' if vb is not none else 'n/a' }}
+      </div>
+    </div>
+    {% if context.anomalies_in_week %}
+    <div class="metric">
+      <div class="k">Anomalies</div>
+      <div class="v"><span class="flag">{{ context.anomalies_in_week|length }} flagged</span></div>
+    </div>
+    {% endif %}
+  </div>
+
+  {% if context.anomalies_in_week %}
+  <div class="anomalies">
+    <p class="title">⚠ Anomalies flagged this week</p>
+    <ul>
+      {% for a in context.anomalies_in_week %}
+      <li><span class="sev">{{ a.severity }}</span>{{ a.description }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {{ report_html|safe }}
+</div>

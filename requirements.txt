@@ -1,0 +1,13 @@
+# The data generator and the analytics layer (analytics.py) use only the standard
+# library — nothing here is needed to generate data or run `analyze.py --stats-only`.
+#
+# The only real dependency is the Anthropic SDK, used to write the narrative report:
+anthropic>=0.40.0
+
+# Web app (webapp/app.py):
+Flask>=3.0
+
+# Production WSGI server (Render / any Linux host; not used for local dev on Windows):
+gunicorn>=22.0
+
+# Step 3 (email) will use the stdlib smtplib/email modules — no new deps expected.

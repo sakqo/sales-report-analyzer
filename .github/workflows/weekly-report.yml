@@ -1,0 +1,36 @@
+name: Weekly sales report
+
+# Runs the report on a schedule and emails it. No always-on machine needed —
+# GitHub runs it in the cloud. Configure the secrets below under:
+#   Repo → Settings → Secrets and variables → Actions
+#     ANTHROPIC_API_KEY, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD,
+#     REPORT_FROM, REPORT_TO
+
+on:
+  schedule:
+    # 08:00 UTC every Monday. Cron here is always UTC — adjust for your timezone.
+    - cron: "0 8 * * 1"
+  workflow_dispatch:   # lets you trigger a run manually from the Actions tab
+
+jobs:
+  send-report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - run: pip install -r requirements.txt
+
+      - name: Build and send the weekly report
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          REPORT_FROM: ${{ secrets.REPORT_FROM }}
+          REPORT_TO: ${{ secrets.REPORT_TO }}
+        run: python src/email_report.py
