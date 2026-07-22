@@ -1,9 +1,12 @@
 """Flask web app around the existing sales-report-analyzer.
 
-Two routes:
-  GET  /          upload page (choose a sales CSV)
+Routes:
+  GET  /          upload page (choose a sales CSV, or try the bundled sample)
+  POST /weeks     validate an uploaded CSV and list its weeks
   POST /analyze   validate the CSV, run the existing analytics + narrative pipeline,
                   and return the report as formatted HTML
+  GET  /sample    return the bundled sample dataset (weeks, anomaly-flagged weeks, CSV)
+                  so a visitor with no CSV can try the app via the same upload flow
 
 The Anthropic API key is read from the environment on the server (via the SDK inside
 analyze.generate_report) and is never sent to the browser. No database, no accounts.
@@ -50,6 +53,12 @@ analyze._load_env(ROOT / ".env")
 
 EXPECTED_COLUMNS = ["date", "product", "units_sold", "revenue"]
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10 MB — reject oversized uploads outright
+
+# Bundled 52-week synthetic sample dataset, so a visitor with no CSV of their own can try
+# the app. Served by GET /sample and then fed into the normal upload flow client-side.
+SAMPLE_CSV = ROOT / "data" / "sales_2025.csv"
+_sample_lock = threading.Lock()
+_sample_cache: dict | None = None  # computed once; the bundled CSV never changes
 
 # In-memory rate limit: max report generations per IP per rolling window. Only actual
 # generations count (invalid CSVs and missing-key errors don't burn quota). In-memory
@@ -127,6 +136,47 @@ def analyze_upload():
 
     report_html = markdown_to_html(markdown)  # escapes model output internally
     return render_template("report.html", report_html=report_html, context=context)
+
+
+@app.get("/sample")
+def sample_dataset():
+    """Return the bundled sample dataset so a visitor with no CSV can try the app: its
+    available weeks, the default week, which weeks contain flagged anomalies (so visitors
+    know which are worth opening), and the CSV text itself. The client loads the CSV into
+    the normal upload flow, so week listing and report generation stay on the existing
+    /analyze path (rate limiting included) with no changes.
+
+    Read-only and cached (the bundled CSV is static), so it does not count against the
+    generation rate limit — same as /weeks."""
+    global _sample_cache
+    with _sample_lock:
+        if _sample_cache is None:
+            if not SAMPLE_CSV.exists():
+                return _error("The sample dataset isn't available on this server.", 404)
+            text = SAMPLE_CSV.read_text(encoding="utf-8")
+            rows = analytics.load_rows(SAMPLE_CSV)
+            weeks = sorted({analytics.week_start(r.day) for r in rows}, reverse=True)
+
+            # A week is worth opening if its report would show at least one anomaly. Use
+            # build_week_context per week so the badge matches exactly what the report
+            # shows for that week (anomaly overlap is computed the same way).
+            anomaly_weeks = {}
+            for w in weeks:
+                anoms = analytics.build_week_context(rows, reporting_week=w)["anomalies_in_week"]
+                if anoms:
+                    severities = {a["severity"] for a in anoms}
+                    top = ("high" if "high" in severities
+                           else "medium" if "medium" in severities else "low")
+                    anomaly_weeks[w.isoformat()] = {"count": len(anoms), "severity": top}
+
+            _sample_cache = {
+                "weeks": [w.isoformat() for w in weeks],
+                "default": _default_week(rows).isoformat(),
+                "anomaly_weeks": anomaly_weeks,
+                "filename": SAMPLE_CSV.name,
+                "csv": text,
+            }
+    return jsonify(_sample_cache)
 
 
 @app.errorhandler(413)

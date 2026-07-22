@@ -64,11 +64,20 @@
     .view-head .lede { font-size: 15px; color: var(--sa-muted); }
 
     /* ---- Upload zone ---- */
+    .upload-row { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; margin-bottom: 28px; }
     .drop {
-      display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 1px dashed #2E3846;
-      border-radius: 10px; background: var(--sa-panel); padding: 14px 18px; cursor: pointer;
-      margin-bottom: 28px; transition: border-color .15s, background .15s;
+      flex: 1 1 320px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+      border: 1px dashed #2E3846; border-radius: 10px; background: var(--sa-panel);
+      padding: 14px 18px; cursor: pointer; transition: border-color .15s, background .15s;
     }
+    .sample-btn {
+      flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      background: rgba(47,214,143,0.10); color: var(--sa-accent); border: 1px solid rgba(47,214,143,0.35);
+      border-radius: 10px; padding: 12px 18px; font-family: inherit; font-size: 14.5px;
+      font-weight: 600; cursor: pointer; transition: background .15s, border-color .15s;
+    }
+    .sample-btn:hover { background: rgba(47,214,143,0.18); border-color: var(--sa-accent); }
+    .sample-btn:disabled { opacity: .6; cursor: default; }
     .drop:hover, .drop.hot { border-color: var(--sa-accent); background: #131A1B; }
     .drop input { display: none; }
     .drop .ic {
@@ -101,7 +110,7 @@
     .section-head .note { font-family: var(--mono); font-size: 13px; color: var(--sa-dim); }
     .wtable { background: var(--sa-panel); border: 1px solid var(--sa-border); border-radius: 12px; overflow: hidden; }
     .wrow {
-      display: grid; grid-template-columns: 72px minmax(120px,1fr) auto; gap: 14px;
+      display: grid; grid-template-columns: 72px minmax(110px,1fr) minmax(92px,auto) auto; gap: 14px;
       align-items: center; padding: 13px 18px; border-bottom: 1px solid var(--sa-border-dim);
       cursor: pointer;
     }
@@ -116,6 +125,11 @@
     .wrow .wid { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--sa-accent); }
     .wrow .wdate { font-size: 14.5px; color: var(--sa-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .wrow .wact { font-size: 14px; font-weight: 550; white-space: nowrap; color: var(--sa-accent); }
+    .wrow .wbadge { font-size: 13px; font-weight: 600; border-radius: 99px; padding: 2px 9px; white-space: nowrap; justify-self: start; }
+    .wrow .wbadge.high { color: var(--sev-high); background: var(--sev-high-bg); }
+    .wrow .wbadge.medium { color: var(--sev-medium); background: var(--sev-medium-bg); }
+    .wrow .wbadge.low { color: var(--sev-low); background: var(--sev-low-bg); }
+    .wrow .wclean { font-size: 13px; color: var(--sa-dim); }
     .empty-note { font-size: 13.5px; color: var(--sa-dim); margin: 12px 2px 0; }
     .hint { font-size: 13.5px; color: var(--sa-dim); margin: 16px 2px 0; }
     .hint code { font-family: var(--mono); background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 4px; color: var(--sa-text-2); }
@@ -236,12 +250,15 @@
         <span class="lede">Upload raw sales data, get a written business report.</span>
       </div>
 
-      <label class="drop" id="drop">
-        <div class="ic">↑</div>
-        <div class="cta">Drop a CSV to generate a report</div>
-        <div class="meta" id="drop-meta">sales_export.csv · then pick a week below</div>
-        <input type="file" id="file" accept=".csv,text/csv">
-      </label>
+      <div class="upload-row">
+        <label class="drop" id="drop">
+          <div class="ic">↑</div>
+          <div class="cta">Drop a CSV to generate a report</div>
+          <div class="meta" id="drop-meta">sales_export.csv · then pick a week below</div>
+          <input type="file" id="file" accept=".csv,text/csv">
+        </label>
+        <button type="button" class="sample-btn" id="sample-btn">Try the sample dataset →</button>
+      </div>
 
       <div class="stat-grid">
         <div class="stat"><div class="n">52</div><div class="l">weeks in the sample dataset</div></div>
@@ -255,10 +272,11 @@
         <span class="note">from a 52-week synthetic sample dataset</span>
       </div>
       <div class="wtable" id="wtable" hidden>
-        <div class="wrow whead"><span>Week</span><span>Dates</span><span></span></div>
+        <div class="wrow whead"><span>Week</span><span>Dates</span><span>Anomalies</span><span></span></div>
         <div id="wrows"></div>
       </div>
-      <p class="empty-note" id="weeks-empty">Choose a CSV above to list its weeks, then open one to generate its report.</p>
+      <p class="empty-note" id="weeks-empty">Choose a CSV above, or try the sample dataset, to list its weeks — then open one to generate its report.</p>
+      <p class="empty-note" id="weeks-caption" hidden>Badged weeks contain a flagged anomaly. Those are the ones worth opening.</p>
       <p class="hint">The CSV needs these columns:
         {% for c in expected_columns %}<code>{{ c }}</code>{% if not loop.last %} {% endif %}{% endfor %}.
         Reports are generated on the server; your API key is never exposed to the browser.</p>
@@ -324,9 +342,13 @@
     const loading = document.getElementById('loading');
     const loadingText = document.getElementById('loading-text');
     const weekTabsEl = document.getElementById('week-tabs');
+    const sampleBtn = document.getElementById('sample-btn');
+    const weeksCaption = document.getElementById('weeks-caption');
 
     let availableWeeks = [];     // list of Monday date strings
     let currentFile = null;      // the chosen File object
+    let anomalyMap = {};         // { "YYYY-MM-DD": {count, severity} } — sample only
+    let sampleMode = false;      // true when the bundled sample dataset is loaded
 
     // ---- View switching ----
     function showView(view) {
@@ -369,10 +391,11 @@
       return { week: 'W' + String(isoWeek(start)).padStart(2, '0'), dates: s + ' – ' + e };
     }
 
-    // ---- Load weeks for a chosen file ----
+    // ---- Load weeks for an uploaded file (unchanged upload path; no anomaly badges) ----
     async function loadWeeks() {
       errorBox.style.display = 'none';
       wtable.hidden = true; wrows.innerHTML = '';
+      sampleMode = false; anomalyMap = {}; weeksCaption.hidden = true;
       if (!currentFile) return;
       const data = new FormData();
       data.append('file', currentFile);
@@ -398,9 +421,17 @@
       wrows.innerHTML = '';
       for (const w of availableWeeks) {
         const { week, dates } = rangeLabel(w);
+        let anomalyCell = '<span></span>';
+        if (sampleMode) {
+          const a = anomalyMap[w];
+          anomalyCell = a
+            ? `<span class="wbadge ${a.severity}">${a.count} flagged</span>`
+            : '<span class="wclean">clean</span>';
+        }
         const row = document.createElement('div');
         row.className = 'wrow';
-        row.innerHTML = `<span class="wid">${week}</span><span class="wdate">${dates}</span><span class="wact">View report →</span>`;
+        row.innerHTML = `<span class="wid">${week}</span><span class="wdate">${dates}</span>`
+          + anomalyCell + `<span class="wact">View report →</span>`;
         row.addEventListener('click', () => generate(w));
         wrows.appendChild(row);
       }
@@ -467,6 +498,48 @@
         loadWeeks();
       }
     });
+
+    // ---- Try the bundled sample dataset (server-side), then reuse the upload flow ----
+    async function loadSample() {
+      errorBox.style.display = 'none';
+      wtable.hidden = true; wrows.innerHTML = '';
+      sampleBtn.disabled = true;
+      const prevLabel = sampleBtn.textContent;
+      sampleBtn.textContent = 'Loading sample…';
+      try {
+        const res = await fetch('/sample');
+        if (!res.ok) {
+          let msg = 'Could not load the sample dataset (' + res.status + ').';
+          try { msg = (await res.json()).error || msg; } catch (_) {}
+          errorBox.textContent = msg; errorBox.style.display = 'block';
+          return;
+        }
+        const data = await res.json();
+        // Feed the bundled CSV into the same flow an upload uses: build a File, then the
+        // week list and report generation run through the existing /analyze path.
+        currentFile = new File([data.csv], data.filename || 'sample.csv', { type: 'text/csv' });
+        try {
+          const dt = new DataTransfer();
+          dt.items.add(currentFile);
+          fileInput.files = dt.files;
+        } catch (_) {}
+        availableWeeks = data.weeks;
+        anomalyMap = data.anomaly_weeks || {};
+        sampleMode = true;
+        dropMeta.textContent = (data.filename || 'sample.csv') + ' · 52-week synthetic sample';
+        renderWeekRows();
+        weeksEmpty.hidden = true;
+        weeksCaption.hidden = false;
+        wtable.hidden = false;
+      } catch (_) {
+        errorBox.textContent = 'Could not reach the server. Is it running?';
+        errorBox.style.display = 'block';
+      } finally {
+        sampleBtn.disabled = false;
+        sampleBtn.textContent = prevLabel;
+      }
+    }
+    sampleBtn.addEventListener('click', loadSample);
   </script>
 </body>
 </html>
