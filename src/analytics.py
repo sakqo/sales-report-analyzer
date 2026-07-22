@@ -400,7 +400,7 @@ def build_week_context(rows: list[SaleRow], reporting_week: date | None = None,
     ]
 
     return {
-        "business": "Bean & Leaf",
+        "business": "a small retail business",
         "reporting_week": {
             "start": reporting_week.isoformat(),
             "end": week_end.isoformat(),

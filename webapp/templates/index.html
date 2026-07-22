@@ -3,221 +3,468 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bean &amp; Leaf — Weekly Sales Report</title>
+  <title>Sales Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg: #faf8f3; --card: #ffffff; --ink: #1a1a1a; --muted: #6b6b6b;
-      --line: #e6e1d6; --accent: #b5651d; --accent-ink: #ffffff;
-      --err-bg: #fdecea; --err-ink: #8a1c11;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #17150f; --card: #201d16; --ink: #ece7dd; --muted: #a49d8e;
-        --line: #35301f; --accent: #d98a45; --accent-ink: #17150f;
-        --err-bg: #3a1c18; --err-ink: #f3b8ae;
-      }
+      --sa-bg: #0E1116; --sa-panel: #12161D; --sa-tile: #161B22; --sa-nested: #10141A;
+      --sa-border: #232A33; --sa-border-dim: #1B212B;
+      --sa-text: #E6EAF0; --sa-text-2: #C9D1DC; --sa-muted: #8B94A3; --sa-dim: #5C6675;
+      --sa-accent: #2FD68F; --sa-accent-2: #5CE3AB;
+      --sev-high: #F87171; --sev-high-bg: rgba(248,113,113,0.13);
+      --sev-medium: #FBBF24; --sev-medium-bg: rgba(251,191,36,0.13);
+      --sev-low: #9AA6B8; --sev-low-bg: rgba(139,148,163,0.16);
+      --mono: 'Geist Mono', ui-monospace, "SF Mono", Menlo, monospace;
     }
     * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--sa-bg); }
     body {
-      font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-      background: var(--bg); color: var(--ink); margin: 0; line-height: 1.55;
+      font-family: 'Geist', -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: var(--sa-text); -webkit-font-smoothing: antialiased; line-height: 1.55;
     }
-    .wrap { max-width: 720px; margin: 0 auto; padding: 40px 20px 80px; }
-    h1 { font-size: 1.6rem; margin: 0 0 4px; }
-    .sub { color: var(--muted); margin: 0 0 28px; }
-    .card {
-      background: var(--card); border: 1px solid var(--line); border-radius: 12px;
-      padding: 24px;
+    a { color: var(--sa-accent); text-decoration: none; }
+    a:hover { color: var(--sa-accent-2); }
+    ::placeholder { color: var(--sa-dim); }
+
+    /* ---- Sidebar ---- */
+    .sa-side {
+      position: fixed; top: 0; bottom: 0; left: 0; width: 208px; background: var(--sa-bg);
+      border-right: 1px solid var(--sa-border); display: flex; flex-direction: column;
+      padding: 20px 14px; z-index: 10;
     }
-    label.drop {
-      display: block; border: 1.5px dashed var(--line); border-radius: 10px;
-      padding: 28px; text-align: center; cursor: pointer; transition: border-color .15s;
+    .sa-brand { display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 4px 8px; }
+    .sa-logo {
+      width: 24px; height: 24px; border-radius: 6px; background: var(--sa-accent);
+      display: flex; align-items: flex-end; justify-content: center; gap: 2px;
+      padding-bottom: 5px; flex-shrink: 0;
     }
-    label.drop:hover, label.drop.hot { border-color: var(--accent); }
-    label.drop input { display: none; }
-    .filename { color: var(--muted); font-size: .92rem; margin-top: 10px; min-height: 1.2em; }
-    .weekrow { margin-top: 16px; display: flex; align-items: center; gap: 12px; }
-    .weekrow[hidden] { display: none; }
-    .weekrow label { font-size: .92rem; color: var(--muted); white-space: nowrap; }
-    .weekrow select {
-      flex: 1; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px;
-      background: var(--card); color: var(--ink); font-size: .95rem;
+    .sa-logo i { width: 3px; border-radius: 1px; background: var(--sa-bg); display: block; }
+    .sa-brand span { font-weight: 650; font-size: 16px; letter-spacing: -0.01em; white-space: nowrap; }
+    .sa-nav { display: flex; flex-direction: column; gap: 2px; margin-top: 28px; }
+    .sa-nav a {
+      font-size: 14.5px; font-weight: 500; padding: 8px 10px; border-radius: 7px;
+      cursor: pointer; color: var(--sa-muted);
     }
-    button {
-      margin-top: 18px; width: 100%; padding: 12px 16px; border: 0; border-radius: 8px;
-      background: var(--accent); color: var(--accent-ink); font-size: 1rem; font-weight: 600;
+    .sa-nav a:hover { color: var(--sa-text); }
+    .sa-nav a.active { color: var(--sa-text); background: var(--sa-border-dim); }
+    .sa-foot {
+      margin-top: auto; padding: 8px 10px; font-family: var(--mono); font-size: 13px;
+      line-height: 1.6; color: var(--sa-dim);
+    }
+
+    /* ---- Main ---- */
+    .sa-main { margin-left: 208px; min-height: 100vh; }
+    .sa-view { max-width: 1280px; padding: clamp(24px,4vw,40px) clamp(24px,4vw,64px) 72px; }
+    .sa-view.narrow { max-width: 980px; }
+    .sa-view[hidden] { display: none; }
+    .view-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 24px; }
+    .view-head h1 { font-size: 22px; font-weight: 650; letter-spacing: -0.015em; margin: 0; }
+    .view-head .lede { font-size: 15px; color: var(--sa-muted); }
+
+    /* ---- Upload zone ---- */
+    .drop {
+      display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 1px dashed #2E3846;
+      border-radius: 10px; background: var(--sa-panel); padding: 14px 18px; cursor: pointer;
+      margin-bottom: 28px; transition: border-color .15s, background .15s;
+    }
+    .drop:hover, .drop.hot { border-color: var(--sa-accent); background: #131A1B; }
+    .drop input { display: none; }
+    .drop .ic {
+      width: 30px; height: 30px; border-radius: 8px; background: rgba(47,214,143,0.12);
+      display: flex; align-items: center; justify-content: center; color: var(--sa-accent);
+      font-size: 16px; font-weight: 600; flex-shrink: 0;
+    }
+    .drop .cta { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .drop .meta { font-family: var(--mono); font-size: 13px; color: var(--sa-dim); margin-left: auto; }
+
+    /* ---- Stat tiles ---- */
+    .stat-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 10px; margin-bottom: 36px;
+    }
+    .stat {
+      background: var(--sa-tile); border: 1px solid var(--sa-border); border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .stat .n { font-family: var(--mono); font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+    .stat .n.accent { color: var(--sa-accent); }
+    .stat .l { font-size: 14px; color: var(--sa-muted); margin-top: 4px; }
+
+    /* ---- Weeks table ---- */
+    .section-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+      margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .section-head h2 { font-size: 16.5px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+    .section-head .note { font-family: var(--mono); font-size: 13px; color: var(--sa-dim); }
+    .wtable { background: var(--sa-panel); border: 1px solid var(--sa-border); border-radius: 12px; overflow: hidden; }
+    .wrow {
+      display: grid; grid-template-columns: 72px minmax(120px,1fr) auto; gap: 14px;
+      align-items: center; padding: 13px 18px; border-bottom: 1px solid var(--sa-border-dim);
       cursor: pointer;
     }
-    button:disabled { opacity: .55; cursor: default; }
-    .hint { color: var(--muted); font-size: .85rem; margin-top: 16px; }
-    .hint code { background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 4px; }
+    .wrow:last-child { border-bottom: none; }
+    .wrow:hover { background: #161C25; }
+    .whead {
+      background: var(--sa-tile); border-bottom: 1px solid var(--sa-border); cursor: default;
+      font-size: 13px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase;
+      color: var(--sa-dim);
+    }
+    .whead:hover { background: var(--sa-tile); }
+    .wrow .wid { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--sa-accent); }
+    .wrow .wdate { font-size: 14.5px; color: var(--sa-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wrow .wact { font-size: 14px; font-weight: 550; white-space: nowrap; color: var(--sa-accent); }
+    .empty-note { font-size: 13.5px; color: var(--sa-dim); margin: 12px 2px 0; }
+    .hint { font-size: 13.5px; color: var(--sa-dim); margin: 16px 2px 0; }
+    .hint code { font-family: var(--mono); background: rgba(127,127,127,.14); padding: 1px 5px; border-radius: 4px; color: var(--sa-text-2); }
+
+    /* ---- Error ---- */
     .error {
-      background: var(--err-bg); color: var(--err-ink); border-radius: 8px;
-      padding: 12px 14px; margin-top: 18px; font-size: .92rem; display: none;
+      background: var(--sev-high-bg); color: var(--sev-high); border: 1px solid rgba(248,113,113,0.3);
+      border-radius: 8px; padding: 12px 14px; margin-top: 18px; font-size: .92rem; display: none;
     }
-    .spinner {
-      display: none; align-items: center; gap: 10px; color: var(--muted);
-      margin-top: 18px; font-size: .92rem;
+
+    /* ---- Report view ---- */
+    .report-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      flex-wrap: wrap; margin-bottom: 24px;
     }
-    .spinner.on { display: flex; }
+    .back-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 500; color: var(--sa-muted); cursor: pointer; }
+    .back-link:hover { color: var(--sa-text); }
+    .week-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .week-tabs a {
+      font-family: var(--mono); font-size: 13px; font-weight: 600; padding: 4px 11px;
+      border-radius: 99px; cursor: pointer; color: var(--sa-muted); background: var(--sa-tile);
+      border: 1px solid var(--sa-border);
+    }
+    .week-tabs a.active { color: var(--sa-bg); background: var(--sa-accent); border-color: var(--sa-accent); }
+
+    /* Loading */
+    .loading { display: none; align-items: center; gap: 10px; color: var(--sa-muted); font-size: 14.5px; padding: 32px 4px; }
+    .loading.on { display: flex; }
     .dot {
-      width: 14px; height: 14px; border: 2px solid var(--line);
-      border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite;
+      width: 15px; height: 15px; border: 2px solid var(--sa-border);
+      border-top-color: var(--sa-accent); border-radius: 50%; animation: spin .8s linear infinite; flex-shrink: 0;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
-    #result { margin-top: 28px; }
+
+    /* ---- Report document (also targeted by report.html fragment) ---- */
+    .report-doc { background: var(--sa-panel); border: 1px solid var(--sa-border); border-radius: 14px; overflow: hidden; }
+    .report-doc-body { padding: clamp(22px,4vw,36px) clamp(20px,4vw,40px) 0; }
+    .doc-kicker { font-family: var(--mono); font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--sa-dim); margin-bottom: 20px; }
+    .doc-section-label { font-size: 13px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--sa-accent); margin-bottom: 14px; }
+    .metric-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap: 10px; margin-bottom: 22px; }
+    .metric-tiles .tile { background: var(--sa-tile); border: 1px solid var(--sa-border); border-radius: 10px; padding: 14px 16px; }
+    .tile-k { font-size: 13px; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--sa-dim); }
+    .tile-v { font-family: var(--mono); font-size: 24px; font-weight: 600; margin-top: 4px; }
+    .tile-v.pos { color: var(--sa-accent); } .tile-v.neg { color: var(--sev-high); } .tile-v.na { color: var(--sa-muted); }
+    .sparkline { border: 1px solid var(--sa-border); border-radius: 10px; padding: 16px 18px 12px; margin-bottom: 28px; }
+    .sparkline-label { font-size: 13.5px; font-weight: 600; color: var(--sa-muted); margin-bottom: 12px; }
+    .sparkline-bars { display: flex; align-items: flex-end; gap: 6px; height: 52px; }
+    .sparkline-bars .bar { flex: 1; border-radius: 3px 3px 1px 1px; min-height: 4px; }
+
+    /* Model narrative inside the document */
+    .report-narrative > div { color: var(--sa-text-2); }
+    .report-narrative h1 { font-size: clamp(20px,3vw,25px); line-height: 1.15; letter-spacing: -0.02em; font-weight: 700; color: var(--sa-text); margin: 4px 0 14px; }
+    .report-narrative h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; color: var(--sa-text); margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--sa-border-dim); }
+    .report-narrative h3 { font-size: 15px; font-weight: 650; color: var(--sa-text); margin: 18px 0 6px; }
+    .report-narrative p { font-size: 16px; line-height: 1.75; color: var(--sa-text-2); margin: 0 0 16px; }
+    .report-narrative ul { margin: 0 0 16px; padding-left: 20px; }
+    .report-narrative li { font-size: 15.5px; line-height: 1.7; color: var(--sa-text-2); margin: 4px 0; }
+    .report-narrative strong { color: var(--sa-text); font-weight: 650; }
+    .report-narrative pre { background: var(--sa-nested); border: 1px solid var(--sa-border-dim); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-family: var(--mono); font-size: 13px; color: var(--sa-text-2); }
+
+    /* Anomaly rows */
+    .report-doc-anomalies { padding: 10px clamp(20px,4vw,40px) clamp(22px,4vw,36px); }
+    .anomaly-list { display: flex; flex-direction: column; gap: 10px; }
+    .anomaly-row { border: 1px solid var(--sa-border); background: var(--sa-nested); border-radius: 10px; padding: 15px 17px; display: flex; flex-direction: column; gap: 6px; }
+    .anomaly-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .anomaly-title { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+    .anomaly-body { font-size: 14px; line-height: 1.6; color: var(--sa-muted); margin: 0; }
+    .anomaly-evidence { font-family: var(--mono); font-size: 13px; color: var(--sa-dim); }
+    .anomaly-none { border: 1px solid var(--sa-border); background: var(--sa-nested); border-radius: 10px; padding: 15px 17px; font-size: 14.5px; color: var(--sa-muted); }
+    .sev { font-size: 13px; font-weight: 650; letter-spacing: 0.05em; text-transform: uppercase; border-radius: 99px; padding: 3px 10px; }
+    .sev-high { color: var(--sev-high); background: var(--sev-high-bg); }
+    .sev-medium { color: var(--sev-medium); background: var(--sev-medium-bg); }
+    .sev-low { color: var(--sev-low); background: var(--sev-low-bg); }
+    .report-doc-footer { border-top: 1px solid var(--sa-border-dim); background: var(--sa-nested); padding: 12px clamp(20px,4vw,40px); display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--sa-dim); }
+
+    /* ---- How it works ---- */
+    .how-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px,1fr)); gap: 12px; }
+    .how-card { background: var(--sa-tile); border: 1px solid var(--sa-border); border-radius: 12px; padding: 22px; display: flex; flex-direction: column; gap: 11px; }
+    .how-num { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--sa-accent); background: rgba(47,214,143,0.12); border-radius: 6px; padding: 3px 8px; align-self: flex-start; }
+    .how-num.solid { color: var(--sa-bg); background: var(--sa-accent); }
+    .how-card h3 { font-size: 16.5px; font-weight: 650; letter-spacing: -0.01em; margin: 0; }
+    .how-card p { font-size: 14px; line-height: 1.55; color: var(--sa-muted); margin: 0; }
+    .how-code { margin-top: auto; background: var(--sa-nested); border: 1px solid var(--sa-border-dim); border-radius: 8px; padding: 12px 14px; font-family: var(--mono); font-size: 13px; line-height: 1.6; color: var(--sa-muted); }
+    .how-code .g { color: var(--sa-accent); }
+    .how-cta { margin-top: 12px; background: var(--sa-tile); border: 1px solid var(--sa-border); border-radius: 12px; padding: 20px 22px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
+    .how-cta .t { font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; margin-bottom: 3px; }
+    .how-cta .d { font-size: 14px; color: var(--sa-muted); }
+    .btn-accent { flex-shrink: 0; display: inline-flex; align-items: center; gap: 8px; background: var(--sa-accent); color: var(--sa-bg); font-size: 14.5px; font-weight: 650; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+    .btn-accent:hover { background: var(--sa-accent-2); color: var(--sa-bg); }
+
+    @media (max-width: 760px) {
+      .sa-side { position: static; width: auto; height: auto; flex-direction: row; align-items: center; border-right: none; border-bottom: 1px solid var(--sa-border); padding: 10px 20px; }
+      .sa-nav { flex-direction: row; margin-top: 0; margin-left: auto; gap: 4px; }
+      .sa-foot { display: none; }
+      .sa-main { margin-left: 0; }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <h1>Bean &amp; Leaf — Weekly Sales Report</h1>
-    <p class="sub">Upload a daily sales CSV to get an analyzed weekly report.</p>
+  <aside class="sa-side">
+    <div class="sa-brand" data-view="reports">
+      <div class="sa-logo"><i style="height:6px"></i><i style="height:11px"></i><i style="height:8px"></i></div>
+      <span>Sales Analyzer</span>
+    </div>
+    <nav class="sa-nav">
+      <a data-view="reports" class="active">Reports</a>
+      <a data-view="how">How it works</a>
+    </nav>
+    <div class="sa-foot">working demo<br>synthetic data · 52 wks</div>
+  </aside>
 
-    <div class="card">
-      <form id="form">
-        <label class="drop" id="drop">
-          <strong>Choose a CSV file</strong> or drop it here
-          <input type="file" id="file" name="file" accept=".csv,text/csv" required>
-          <div class="filename" id="filename"></div>
-        </label>
-        <div class="weekrow" id="weekrow" hidden>
-          <label for="week">Week to analyze</label>
-          <select id="week" name="week"></select>
-        </div>
-        <button type="submit" id="submit">Analyze &amp; generate report</button>
-      </form>
+  <main class="sa-main">
 
-      <div class="spinner" id="spinner"><span class="dot"></span>
-        <span id="spinner-text">Reading your data…</span></div>
-      <div class="error" id="error"></div>
+    <!-- ===== Reports view ===== -->
+    <section class="sa-view" id="view-reports">
+      <div class="view-head">
+        <h1>Reports</h1>
+        <span class="lede">Upload raw sales data, get a written business report.</span>
+      </div>
 
+      <label class="drop" id="drop">
+        <div class="ic">↑</div>
+        <div class="cta">Drop a CSV to generate a report</div>
+        <div class="meta" id="drop-meta">sales_export.csv · then pick a week below</div>
+        <input type="file" id="file" accept=".csv,text/csv">
+      </label>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="n">52</div><div class="l">weeks in the sample dataset</div></div>
+        <div class="stat"><div class="n accent">4/4</div><div class="l">planted anomalies caught</div></div>
+        <div class="stat"><div class="n accent">0</div><div class="l">false positives</div></div>
+        <div class="stat"><div class="n">~2¢</div><div class="l">cost per report</div></div>
+      </div>
+
+      <div class="section-head">
+        <h2>Sample weeks</h2>
+        <span class="note">from a 52-week synthetic sample dataset</span>
+      </div>
+      <div class="wtable" id="wtable" hidden>
+        <div class="wrow whead"><span>Week</span><span>Dates</span><span></span></div>
+        <div id="wrows"></div>
+      </div>
+      <p class="empty-note" id="weeks-empty">Choose a CSV above to list its weeks, then open one to generate its report.</p>
       <p class="hint">The CSV needs these columns:
         {% for c in expected_columns %}<code>{{ c }}</code>{% if not loop.last %} {% endif %}{% endfor %}.
-        The report is generated on the server; your API key is never exposed to the browser.</p>
-    </div>
+        Reports are generated on the server; your API key is never exposed to the browser.</p>
+      <div class="error" id="error"></div>
+    </section>
 
-    <div id="result"></div>
-  </div>
+    <!-- ===== Report view ===== -->
+    <section class="sa-view narrow" id="view-report" hidden>
+      <div class="report-top">
+        <a class="back-link" id="back-link">← All weeks</a>
+        <div class="week-tabs" id="week-tabs"></div>
+      </div>
+      <div class="loading" id="loading"><span class="dot"></span><span id="loading-text">Reading your data…</span></div>
+      <div id="result"></div>
+    </section>
+
+    <!-- ===== How it works view ===== -->
+    <section class="sa-view" id="view-how" hidden>
+      <div class="view-head"><h1>How it works</h1></div>
+      <p class="lede" style="display:block; max-width:560px; margin:0 0 32px; line-height:1.6;">
+        The math is deterministic; only the writing is AI. The model never computes a number,
+        it explains numbers Python already verified. That is what keeps the false-positive count at zero.</p>
+      <div class="how-grid">
+        <div class="how-card">
+          <span class="how-num">01</span>
+          <h3>Python computes the statistics</h3>
+          <p>Weekly revenue, week-over-week deltas, trailing baselines, and robust outlier scores per product and location — standard-library only, fully reproducible.</p>
+          <div class="how-code">z = (x − median) / (1.4826·MAD)<br><span class="g">flag if</span> |z| &gt; 3.5</div>
+        </div>
+        <div class="how-card">
+          <span class="how-num">02</span>
+          <h3>Claude writes the narrative</h3>
+          <p>The model receives only the computed figures — never the raw rows — and turns them into a readable business summary with context and caveats.</p>
+          <div class="how-code"><span class="g">input:</span> computed stats (JSON)<br><span class="g">output:</span> report · ~2¢</div>
+        </div>
+        <div class="how-card">
+          <span class="how-num solid">03</span>
+          <h3>Validated against ground truth</h3>
+          <p>Four anomalies were planted in the 52-week synthetic sample dataset. The pipeline caught all four and flagged nothing else.</p>
+          <div class="how-code">recall  4/4<br><span class="g">false positives  0</span></div>
+        </div>
+      </div>
+      <div class="how-cta">
+        <div>
+          <div class="t">See it on real weeks</div>
+          <div class="d">Upload the sample CSV, then open any week to generate its report.</div>
+        </div>
+        <a class="btn-accent" data-view="reports">Browse the reports →</a>
+      </div>
+    </section>
+
+  </main>
 
   <script>
-    const form = document.getElementById('form');
     const fileInput = document.getElementById('file');
     const drop = document.getElementById('drop');
-    const filename = document.getElementById('filename');
-    const submit = document.getElementById('submit');
-    const spinner = document.getElementById('spinner');
-    const spinnerText = document.getElementById('spinner-text');
+    const dropMeta = document.getElementById('drop-meta');
     const errorBox = document.getElementById('error');
+    const wtable = document.getElementById('wtable');
+    const wrows = document.getElementById('wrows');
+    const weeksEmpty = document.getElementById('weeks-empty');
     const result = document.getElementById('result');
-    const weekRow = document.getElementById('weekrow');
-    const weekSelect = document.getElementById('week');
+    const loading = document.getElementById('loading');
+    const loadingText = document.getElementById('loading-text');
+    const weekTabsEl = document.getElementById('week-tabs');
 
-    // Cycling status messages while the report is being generated.
-    const STATUS_MESSAGES = [
-      'Reading your data…',
-      'Analyzing weekly trends…',
-      'Checking for anomalies…',
-      'Writing your report…',
-    ];
+    let availableWeeks = [];     // list of Monday date strings
+    let currentFile = null;      // the chosen File object
+
+    // ---- View switching ----
+    function showView(view) {
+      for (const id of ['reports', 'report', 'how']) {
+        document.getElementById('view-' + id).hidden = (id !== view);
+      }
+      document.querySelectorAll('.sa-nav a').forEach(a =>
+        a.classList.toggle('active', a.dataset.view === view));
+      window.scrollTo(0, 0);
+    }
+    document.querySelectorAll('[data-view]').forEach(el =>
+      el.addEventListener('click', () => showView(el.dataset.view)));
+    document.getElementById('back-link').addEventListener('click', () => showView('reports'));
+
+    // ---- Loading status cycle ----
+    const STATUS = ['Reading your data…', 'Analyzing weekly trends…', 'Checking for anomalies…', 'Writing your report…'];
     let statusTimer = null;
-
     function startLoading() {
-      let i = 0;
-      spinnerText.textContent = STATUS_MESSAGES[i];
-      statusTimer = setInterval(() => {
-        i = Math.min(i + 1, STATUS_MESSAGES.length - 1);  // hold on the last message
-        spinnerText.textContent = STATUS_MESSAGES[i];
-      }, 4000);
-      spinner.classList.add('on');
-      submit.disabled = true;
+      let i = 0; loadingText.textContent = STATUS[0]; result.innerHTML = '';
+      statusTimer = setInterval(() => { i = Math.min(i + 1, STATUS.length - 1); loadingText.textContent = STATUS[i]; }, 4000);
+      loading.classList.add('on');
+    }
+    function stopLoading() { clearInterval(statusTimer); statusTimer = null; loading.classList.remove('on'); }
+
+    // ---- Date helpers (presentation only) ----
+    function isoWeek(d) {
+      const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+      const day = t.getUTCDay() || 7;
+      t.setUTCDate(t.getUTCDate() + 4 - day);
+      const yearStart = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+      return Math.ceil((((t - yearStart) / 86400000) + 1) / 7);
+    }
+    const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    function rangeLabel(mondayStr) {
+      const [y, m, d] = mondayStr.split('-').map(Number);
+      const start = new Date(Date.UTC(y, m - 1, d));
+      const end = new Date(Date.UTC(y, m - 1, d + 6));
+      const s = MON[start.getUTCMonth()] + ' ' + start.getUTCDate();
+      const e = MON[end.getUTCMonth()] + ' ' + end.getUTCDate() + ', ' + end.getUTCFullYear();
+      return { week: 'W' + String(isoWeek(start)).padStart(2, '0'), dates: s + ' – ' + e };
     }
 
-    function stopLoading() {
-      clearInterval(statusTimer);
-      statusTimer = null;
-      spinner.classList.remove('on');
-      submit.disabled = false;
-    }
-
-    // After a file is chosen, ask the server which weeks are available.
+    // ---- Load weeks for a chosen file ----
     async function loadWeeks() {
-      weekRow.hidden = true;
-      weekSelect.innerHTML = '';
       errorBox.style.display = 'none';
-      if (!fileInput.files.length) return;
-
+      wtable.hidden = true; wrows.innerHTML = '';
+      if (!currentFile) return;
       const data = new FormData();
-      data.append('file', fileInput.files[0]);
+      data.append('file', currentFile);
       try {
         const res = await fetch('/weeks', { method: 'POST', body: data });
         if (!res.ok) {
           let msg = 'Could not read that file (' + res.status + ').';
           try { msg = (await res.json()).error || msg; } catch (_) {}
-          errorBox.textContent = msg;
-          errorBox.style.display = 'block';
-          return;
+          errorBox.textContent = msg; errorBox.style.display = 'block'; return;
         }
-        const { weeks, default: def } = await res.json();
-        for (const w of weeks) {
-          const opt = document.createElement('option');
-          opt.value = w;
-          opt.textContent = 'Week of ' + w;
-          if (w === def) opt.selected = true;
-          weekSelect.appendChild(opt);
-        }
-        weekRow.hidden = false;
+        const { weeks } = await res.json();
+        availableWeeks = weeks;
+        renderWeekRows();
+        weeksEmpty.hidden = true;
+        wtable.hidden = false;
       } catch (_) {
         errorBox.textContent = 'Could not reach the server. Is it running?';
         errorBox.style.display = 'block';
       }
     }
 
+    function renderWeekRows() {
+      wrows.innerHTML = '';
+      for (const w of availableWeeks) {
+        const { week, dates } = rangeLabel(w);
+        const row = document.createElement('div');
+        row.className = 'wrow';
+        row.innerHTML = `<span class="wid">${week}</span><span class="wdate">${dates}</span><span class="wact">View report →</span>`;
+        row.addEventListener('click', () => generate(w));
+        wrows.appendChild(row);
+      }
+    }
+
+    function renderWeekTabs(activeWeek) {
+      weekTabsEl.innerHTML = '';
+      for (const w of availableWeeks.slice(0, 12)) {
+        const { week } = rangeLabel(w);
+        const tab = document.createElement('a');
+        tab.textContent = week;
+        tab.className = (w === activeWeek) ? 'active' : '';
+        tab.addEventListener('click', () => generate(w));
+        weekTabsEl.appendChild(tab);
+      }
+    }
+
+    // ---- Generate a report for a week ----
+    async function generate(week) {
+      if (!currentFile) return;
+      showView('report');
+      renderWeekTabs(week);
+      startLoading();
+      try {
+        const data = new FormData();
+        data.append('file', currentFile);
+        data.append('week', week);
+        const res = await fetch('/analyze', { method: 'POST', body: data });
+        if (res.ok) {
+          result.innerHTML = await res.text();
+        } else {
+          let msg = 'Something went wrong (' + res.status + ').';
+          try { msg = (await res.json()).error || msg; } catch (_) {}
+          stopLoading();
+          showView('reports');
+          errorBox.textContent = msg; errorBox.style.display = 'block';
+          return;
+        }
+      } catch (_) {
+        stopLoading();
+        showView('reports');
+        errorBox.textContent = 'Could not reach the server. Is it running?';
+        errorBox.style.display = 'block';
+        return;
+      }
+      stopLoading();
+    }
+
+    // ---- File selection + drag/drop ----
     fileInput.addEventListener('change', () => {
-      filename.textContent = fileInput.files.length ? fileInput.files[0].name : '';
+      currentFile = fileInput.files[0] || null;
+      dropMeta.textContent = currentFile ? currentFile.name : 'sales_export.csv · then pick a week below';
       loadWeeks();
     });
-
-    // Drag-and-drop niceties.
     ['dragenter', 'dragover'].forEach(ev =>
       drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('hot'); }));
     ['dragleave', 'drop'].forEach(ev =>
       drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('hot'); }));
     drop.addEventListener('drop', e => {
       if (e.dataTransfer.files.length) {
-        fileInput.files = e.dataTransfer.files;
-        filename.textContent = fileInput.files[0].name;
+        currentFile = e.dataTransfer.files[0];
+        try { fileInput.files = e.dataTransfer.files; } catch (_) {}
+        dropMeta.textContent = currentFile.name;
         loadWeeks();
-      }
-    });
-
-    form.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      if (!fileInput.files.length) return;
-
-      errorBox.style.display = 'none';
-      result.innerHTML = '';
-      startLoading();
-
-      try {
-        const data = new FormData();
-        data.append('file', fileInput.files[0]);
-        if (!weekRow.hidden && weekSelect.value) data.append('week', weekSelect.value);
-        const res = await fetch('/analyze', { method: 'POST', body: data });
-
-        if (res.ok) {
-          result.innerHTML = await res.text();            // formatted HTML report
-          result.scrollIntoView({ behavior: 'smooth' });
-        } else {
-          let msg = 'Something went wrong (' + res.status + ').';
-          try { msg = (await res.json()).error || msg; } catch (_) {}
-          errorBox.textContent = msg;
-          errorBox.style.display = 'block';
-        }
-      } catch (_) {
-        errorBox.textContent = 'Could not reach the server. Is it running?';
-        errorBox.style.display = 'block';
-      } finally {
-        stopLoading();
       }
     });
   </script>

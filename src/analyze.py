@@ -33,7 +33,9 @@ DEFAULT_CSV = ROOT / "data" / "sales_2025.csv"
 REPORTS_DIR = ROOT / "reports"
 
 SYSTEM_PROMPT = """\
-You are a retail analyst writing the weekly sales report for a small café, "Bean & Leaf".
+You are a retail analyst writing the weekly sales report for a small retail business.
+Title the report "Weekly Sales Report" with the week's date range; never invent or use a
+company or brand name in the report.
 You will be given a JSON object with the week's computed figures and a list of anomalies
 that were already detected by a statistics pipeline. The numbers are authoritative — do not
 recompute or second-guess them, and do not invent figures that aren't in the data.
