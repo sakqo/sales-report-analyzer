@@ -1,3 +1,5 @@
+**Live demo:** https://sales-report-analyzer.onrender.com (free hosting; the first load may take about 45 seconds to wake up)
+
 # Sales Report Analyzer
 
 Analyzes daily retail sales data and generates a weekly analysis report using the
